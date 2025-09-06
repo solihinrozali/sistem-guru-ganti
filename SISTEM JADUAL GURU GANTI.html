@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pengurusan Kurikulum - Sistem Guru Ganti</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f4f7fc;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: -150px;
+            left: -150px;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(25, 42, 218, 0.4) 0%, rgba(25, 42, 218, 0) 70%);
+            filter: blur(20px);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .container::after {
+            content: '';
+            position: absolute;
+            bottom: -150px;
+            right: -150px;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(0, 119, 255, 0.4) 0%, rgba(0, 119, 255, 0) 70%);
+            filter: blur(20px);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 20px;
+        }
+
+        .header img {
+            width: 90px;
+            height: 90px;
+            margin-right: 20px;
+        }
+
+        .header h1 {
+            color: #0d2a75;
+            margin: 0;
+            font-size: 2em;
+        }
+
+        .header h2 {
+            color: #007bff;
+            margin: 5px 0 0;
+            font-weight: 400;
+            font-size: 1.5em;
+        }
+
+        .input-section, .absent-list-section, .schedule-section {
+            background: #f9faff;
+            border: 1px solid #dee7f7;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+        }
+
+        .input-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            align-items: flex-end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        input[type="date"], select {
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            width: 100%;
+            box-sizing: border-box;
+            background-color: #fff;
+        }
+        
+        #day-display {
+            font-weight: bold;
+            color: #0d2a75;
+            margin-top: 10px;
+            font-size: 1.1em;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-add {
+            background-color: #007bff;
+            color: white;
+        }
+
+        .btn-add:hover {
+            background-color: #0056b3;
+        }
+
+        .btn-generate-pdf {
+            background-color: #28a745;
+            color: white;
+            display: block;
+            width: 100%;
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .btn-generate-pdf:hover {
+            background-color: #218838;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #0d2a75;
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        
+        .remove-btn {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        /* Styles for the hidden PDF output area */
+        #pdf-output {
+            display: none; /* Hidden by default */
+            padding: 20px;
+            color: #000;
+            background: #fff;
+        }
+        
+        #pdf-output .header {
+            color: #000;
+            border-bottom: 2px solid #333;
+        }
+
+        #pdf-output h1, #pdf-output h2 {
+            color: #000;
+        }
+
+        #pdf-output table {
+            color: #000;
+        }
+
+        #pdf-output th, #pdf-output td {
+            border: 1px solid #333;
+        }
+        
+        #pdf-output th {
+            background-color: #e0e0e0;
+            color: #000;
+        }
+
+        #pdf-output .signature-section {
+            margin-top: 50px;
+            page-break-inside: avoid;
+        }
+        
+        #pdf-output .signature-line {
+            position: relative;
+            border-bottom: 1px solid #000;
+            width: 250px;
+            margin-top: 80px;
+        }
+        
+        #pdf-output .signature-img {
+            position: absolute;
+            width: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 5px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="content">
+            <div class="header">
+                <img src="https://i.postimg.cc/cLdgkd5r/Untitled-design-1.png" alt="Logo Sekolah">
+                <div>
+                    <h1>Pengurusan Kurikulum</h1>
+                    <h2>Sistem Guru Ganti</h2>
+                </div>
+            </div>
+
+            <div class="input-section">
+                <div class="input-grid">
+                    <div class="form-group">
+                        <label for="date-picker">Pilih Tarikh</label>
+                        <input type="date" id="date-picker">
+                        <div id="day-display">Sila pilih tarikh</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="absent-teacher-name">Nama Guru Tidak Hadir</label>
+                        <select id="absent-teacher-name"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="absence-reason">Sebab Tidak Hadir</label>
+                        <select id="absence-reason"></select>
+                    </div>
+                    <div class="form-group">
+                        <button class="btn-add" onclick="addAbsentTeacher()">Tambah Guru</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="absent-list-section">
+                <h3>Senarai Guru Tidak Hadir</h3>
+                <table id="absent-teachers-table">
+                    <thead>
+                        <tr>
+                            <th>Nama Guru</th>
+                            <th>Sebab</th>
+                            <th>Tindakan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Rows will be added dynamically -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="schedule-section">
+                <h3>Jadual Guru Ganti</h3>
+                <table id="substitute-schedule-table">
+                    <thead>
+                        <tr>
+                            <th>Masa</th>
+                            <th>Kelas</th>
+                            <th>Subjek</th>
+                            <th>Guru Tidak Hadir</th>
+                            <th>Guru Ganti</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Schedule rows will be generated here -->
+                    </tbody>
+                </table>
+                <button class="btn-generate-pdf" onclick="generatePDF()">Jana PDF</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- PDF Output Area (Hidden) -->
+    <div id="pdf-output">
+        <div class="header" style="justify-content: center; text-align: center;">
+            <img src="https://i.postimg.cc/cLdgkd5r/Untitled-design-1.png" alt="Logo Sekolah" style="width: 90px; height: 90px; margin-right: 20px;">
+            <div>
+                <h1 style="margin: 0; font-size: 1.8em;">Senarai Nama Guru Ganti</h1>
+                <h2 id="pdf-date" style="margin: 5px 0 0; font-weight: 400; font-size: 1.3em;"></h2>
+            </div>
+        </div>
+        <div id="pdf-table-container"></div>
+        <div class="signature-section">
+            <p>Disediakan Oleh,</p>
+            <div class="signature-line">
+                <img src="https://i.postimg.cc/dtSB936F/1.png" class="signature-img" alt="Tandatangan">
+            </div>
+            <p style="margin: 5px 0 0;">(SITI KHADIJAH BINTI MOHD ZAIN)</p>
+            <p style="margin: 0;">PENOLONG KANAN PENTADBIRAN</p>
+        </div>
+    </div>
+
+
+    <script>
+        // Data From CSV (Hardcoded for single-file deployment)
+        const teacherNames = [
+            "JOHARI BIN HJ SAID", "SITI KHADIJAH BINTI MOHD ZAIN", "ELSTIYANTI BTE SALIMIN", 
+            "ASIAH BINTI SAHRAN", "HARBAYA BINTI ABD. HAMID", "JUM'ADIL BIN AMBO", 
+            "M SARIFF B. BANG SALLEH", "MOHD. YASIN PALILE", "SABARIAH BINTI BASRI", 
+            "SABRI BIN AMBOLAU", "IMRAN BIN IDRIS", "SULUKIA BINTI KORONG", 
+            "MARZUKI BIN MUCHTAR", "ARBAYA BINTI KASSAN", "KARIAH BIN BATJO"
+        ];
+        
+        const reasons = [
+            "Cuti Rehat", "Cuti Rehat Khas", "Cuti Sakit", "Cuti Anak Sakit", 
+            "Cuti Umrah", "Cuti Haji", "Cuti Tanpa Rekod", "Mesyuarat", "Taklimat", 
+            "Kursus", "Seminar", "Bengkel", "Guru Pengiring Pertandingan", 
+            "Pegawai Sukan", "Petugas Rasmi", "Inovasi", "Penceramah"
+        ];
+
+        // Simplified schedule data parsed from CSV
+        const schedules = {
+            "JOHARI BIN HJ SAID": { SELASA: [{time:"7.50-8.20",subject:"PM (6C)"},{time:"8.20-8.50",subject:"PM (6C)"}], RABU: [{time:"11.10-11.40",subject:"PM (6C)"},{time:"11.40-12.10",subject:"PM (6C)"}], JUMAAT: [{time:"10.40-11.10",subject:"PM (6C)"}] },
+            "SITI KHADIJAH BINTI MOHD ZAIN": { KHAMIS: [{time:"6.50-7.20",subject:"BA (6C)"},{time:"7.20-7.50",subject:"BA (6C)"},{time:"7.50-8.20",subject:"BA (6C)"},{time:"9.40-10.10",subject:"MT (1A)"},{time:"10.10-10.40",subject:"MT (1A)"}], ISNIN: [{time:"10.10-10.40",subject:"MT (1A)"},{time:"10.40-11.10",subject:"MT (1A)"}], SELASA: [{time:"9.40-10.10",subject:"MT (1A)"},{time:"10.10-10.40",subject:"MT (1A)"},{time:"11.40-12.10",subject:"BA (5B)"},{time:"12.10-12.40",subject:"BA (5B)"}], JUMAAT: [{time:"10.40-11.10",subject:"BA (5B)"}] },
+            "ELSTIYANTI BTE SALIMIN": { SELASA: [{time:"7.50-8.20",subject:"BI (2B)"},{time:"8.20-8.50",subject:"BI (2B)"},{time:"8.50-9.20",subject:"BA (2B)"},{time:"10.40-11.10",subject:"BI (2B)"},{time:"11.10-11.40",subject:"BI (2B)"}], ISNIN: [{time:"8.20-8.50",subject:"BI (2B)"},{time:"8.50-9.20",subject:"BI (2B)"},{time:"11.10-11.40",subject:"BI (2B)"},{time:"11.40-12.10",subject:"BI (2B)"}], KHAMIS: [{time:"8.20-8.50",subject:"BI (2B)"},{time:"8.50-9.20",subject:"BI (2B)"}], RABU: [{time:"10.40-11.10",subject:"BA (2B)"},{time:"11.10-11.40",subject:"BA (2B)"}] },
+            "SABRI BIN AMBOLAU": { SELASA: [{time:"6.50-7.20",subject:"PJ (5B)"},{time:"7.50-8.20",subject:"PJ (4A)"},{time:"8.50-9.20",subject:"PJ (6C)"}], KHAMIS: [{time:"6.50-7.20",subject:"PJ (4A)"},{time:"7.50-8.20",subject:"PJ (5B)"},{time:"8.50-9.20",subject:"PJ (6C)"}], RABU: [{time:"7.50-8.20",subject:"PK (5B)"},{time:"8.50-9.20",subject:"PK (4A)"},{time:"10.40-11.10",subject:"PK (6C)"}], ISNIN: [{time:"9.40-10.10",subject:"SN (5B)"},{time:"10.10-10.40",subject:"SN (5B)"}], JUMAAT: [{time:"8.20-8.50",subject:"SN (5B)"},{time:"8.50-9.20",subject:"SN (5B)"}] },
+            "HARBAYA BINTI ABD. HAMID": { KHAMIS: [{time:"6.50-7.20",subject:"BM (2B)"},{time:"7.20-7.50",subject:"BM (2B)"},{time:"7.50-8.20",subject:"BM (2B)"},{time:"9.40-10.10",subject:"BM (2B)"},{time:"10.10-10.40",subject:"BM (2B)"},{time:"10.40-11.10",subject:"BA (1A)"},{time:"11.10-11.40",subject:"BA (1A)"}], JUMAAT: [{time:"7.20-7.50",subject:"BA (1A)"},{time:"8.20-8.50",subject:"BM (2B)"},{time:"8.50-9.20",subject:"BM (2B)"},{time:"10.10-10.40",subject:"BM (2B)"},{time:"10.40-11.10",subject:"BM (2B)"}], ISNIN: [{time:"7.20-7.50",subject:"BM (2B)"},{time:"7.50-8.20",subject:"BM (2B)"},{time:"8.20-8.50",subject:"BM (1A)"},{time:"8.50-9.20",subject:"BM (1A)"}], SELASA: [{time:"7.50-8.20",subject:"BM (1A)"},{time:"8.20-8.50",subject:"BM (1A)"},{time:"10.40-11.10",subject:"BM (1A)"},{time:"11.10-11.40",subject:"BM (1A)"},{time:"11.40-12.10",subject:"BM (1A)"}], RABU: [{time:"8.20-8.50",subject:"BM (1A)"},{time:"8.50-9.20",subject:"BM (1A)"},{time:"10.40-11.10",subject:"BM (1A)"},{time:"11.10-11.40",subject:"BM (1A)"}]},
+            "SABARIAH BINTI BASRI": { ISNIN: [{time:"7.20-7.50",subject:"BM (6C)"},{time:"7.50-8.20",subject:"BM (6C)"},{time:"8.20-8.50",subject:"BM (3C)"},{time:"8.50-9.20",subject:"BM (3C)"},{time:"10.40-11.10",subject:"BA (3C)"},{time:"11.10-11.40",subject:"BM (3C)"},{time:"11.40-12.10",subject:"BM (3C)"}], RABU: [{time:"6.50-7.20",subject:"BM (6C)"},{time:"7.20-7.50",subject:"BM (6C)"},{time:"8.20-8.50",subject:"BM (3C)"},{time:"8.50-9.20",subject:"BM (3C)"},{time:"10.10-10.40",subject:"BM (3C)"},{time:"10.40-11.10",subject:"BM (3C)"},{time:"11.10-11.40",subject:"BM (3C)"}], JUMAAT: [{time:"7.20-7.50",subject:"BM (3C)"},{time:"7.50-8.20",subject:"BM (3C)"},{time:"8.20-8.50",subject:"BM (6C)"},{time:"8.50-9.20",subject:"BM (6C)"},{time:"10.10-10.40",subject:"BA (3C)"},{time:"10.40-11.10",subject:"BA (3C)"}], KHAMIS: [{time:"7.50-8.20",subject:"BM (6C)"},{time:"8.20-8.50",subject:"BM (6C)"},{time:"10.40-11.10",subject:"MZ (6C)"}], SELASA: [{time:"9.40-10.10",subject:"BM (2B)"},{time:"10.10-10.40",subject:"BM (2B)"}]},
+            "M SARIFF B. BANG SALLEH": { SELASA: [{time:"6.50-7.20",subject:"PJ (3C)"},{time:"7.20-7.50",subject:"MT (3C)"},{time:"7.50-8.20",subject:"MT (3C)"},{time:"8.50-9.20",subject:"PJ (1A)"},{time:"10.40-11.10",subject:"MT (3C)"},{time:"11.10-11.40",subject:"MT (3C)"},{time:"11.40-12.10",subject:"PK (3C)"}], RABU: [{time:"6.50-7.20",subject:"MT (2B)"},{time:"7.20-7.50",subject:"MT (2B)"},{time:"7.50-8.20",subject:"MZ (3C)"},{time:"8.50-9.20",subject:"PJ (2B)"},{time:"9.40-10.10",subject:"MT (2B)"},{time:"10.10-10.40",subject:"MT (2B)"},{time:"11.40-12.10",subject:"MZ (4A)"}], KHAMIS: [{time:"6.50-7.20",subject:"PJ (3C)"},{time:"7.50-8.20",subject:"PJ (1A)"},{time:"8.20-8.50",subject:"MT (3C)"},{time:"8.50-9.20",subject:"MT (3C)"},{time:"10.40-11.10",subject:"MT (2B)"},{time:"11.10-11.40",subject:"MT (2B)"}], JUMAAT: [{time:"7.20-7.50",subject:"PJ (2B)"},{time:"7.50-8.20",subject:"MZ (1A)"},{time:"9.40-10.10",subject:"MZ (2B)"}], ISNIN: [{time:"9.40-10.10",subject:"PK (1A)"},{time:"10.40-11.10",subject:"PK (2B)"}]},
+            "ARBAYA BINTI KASSAN": { ISNIN: [{time:"9.40-10.10",subject:"BM (4A)"},{time:"10.10-10.40",subject:"BM (4A)"},{time:"11.40-12.10",subject:"RBT (6C)"},{time:"12.10-12.40",subject:"RBT (6C)"}], SELASA: [{time:"10.40-11.10",subject:"BA (4A)"},{time:"11.10-11.40",subject:"BA (4A)"},{time:"11.40-12.10",subject:"BM (4A)"},{time:"12.10-12.40",subject:"BM (4A)"}], RABU: [{time:"9.40-10.10",subject:"BM (4A)"},{time:"10.10-10.40",subject:"BM (4A)"}], JUMAAT: [{time:"7.20-7.50",subject:"BM (4A)"},{time:"7.50-8.20",subject:"BM (4A)"},{time:"10.40-11.10",subject:"BA (4A)"}], KHAMIS: [{time:"11.10-11.40",subject:"BM (4A)"},{time:"11.40-12.10",subject:"BM (4A)"}]},
+            "MARZUKI BIN MUCHTAR": { ISNIN: [{time:"7.20-7.50",subject:"BM (5B)"},{time:"7.50-8.20",subject:"BM (5B)"},{time:"9.40-10.10",subject:"PSV (2B)"},{time:"10.10-10.40",subject:"PSV (2B)"}], RABU: [{time:"6.50-7.20",subject:"PSV (3C)"},{time:"7.20-7.50",subject:"PSV (3C)"},{time:"11.10-11.40",subject:"BM (5B)"},{time:"11.40-12.10",subject:"BM (5B)"}], JUMAAT: [{time:"8.20-8.50",subject:"PSV (1A)"},{time:"8.50-9.20",subject:"PSV (1A)"},{time:"9.40-10.10",subject:"BM (5B)"},{time:"10.10-10.40",subject:"BM (5B)"}], KHAMIS: [{time:"6.50-7.20",subject:"BM (5B)"},{time:"7.20-7.50",subject:"BM (5B)"}], SELASA: [{time:"7.20-7.50",subject:"BM (5B)"},{time:"7.50-8.20",subject:"BM (5B)"}]},
+            "MOHD. YASIN PALILE": { ISNIN: [{time:"7.20-7.50",subject:"BI (4A)"},{time:"7.50-8.20",subject:"BI (4A)"},{time:"8.20-8.50",subject:"BI (5B)"},{time:"8.50-9.20",subject:"BI (5B)"},{time:"11.40-12.10",subject:"SEJ (5B)"},{time:"12.10-12.40",subject:"SEJ (5B)"}], KHAMIS: [{time:"7.20-7.50",subject:"BI (4A)"},{time:"7.50-8.20",subject:"BI (4A)"},{time:"10.10-10.40",subject:"SEJ (4A)"},{time:"10.40-11.10",subject:"SEJ (4A)"},{time:"11.10-11.40",subject:"BI (5B)"},{time:"11.40-12.10",subject:"BI (5B)"}], SELASA: [{time:"6.50-7.20",subject:"BI (4A)"},{time:"7.20-7.50",subject:"BI (4A)"},{time:"9.40-10.10",subject:"BI (5B)"},{time:"10.10-10.40",subject:"BI (5B)"}], RABU: [{time:"6.50-7.20",subject:"BI (5B)"},{time:"7.20-7.50",subject:"BI (5B)"},{time:"7.50-8.20",subject:"BI (4A)"},{time:"8.20-8.50",subject:"BI (4A)"}], JUMAAT: [{time:"7.20-7.50",subject:"BI (5B)"},{time:"7.50-8.20",subject:"BI (5B)"},{time:"9.40-10.10",subject:"BI (4A)"},{time:"10.10-10.40",subject:"BI (4A)"}]},
+            "JUM'ADIL BIN AMBO": { SELASA: [{time:"8.20-8.50",subject:"MT (5B)"},{time:"8.50-9.20",subject:"MT (5B)"},{time:"9.40-10.10",subject:"MT (4A)"},{time:"10.10-10.40",subject:"MT (4A)"},{time:"11.10-11.40",subject:"MT (6C)"}], RABU: [{time:"8.20-8.50",subject:"MT (5B)"},{time:"8.50-9.20",subject:"MT (5B)"},{time:"9.40-10.10",subject:"RBT (5B)"},{time:"10.10-10.40",subject:"RBT (5B)"},{time:"10.40-11.10",subject:"RBT (4A)"},{time:"11.10-11.40",subject:"RBT (4A)"}], ISNIN: [{time:"9.40-10.10",subject:"MT (6C)"},{time:"10.10-10.40",subject:"MT (6C)"},{time:"10.40-11.10",subject:"MT (4A)"},{time:"11.10-11.40",subject:"MT (4A)"}], KHAMIS: [{time:"8.20-8.50",subject:"MT (5B)"},{time:"8.50-9.20",subject:"MT (5B)"},{time:"9.40-10.10",subject:"MT (6C)"},{time:"10.10-10.40",subject:"MT (6C)"}], JUMAAT: [{time:"8.20-8.50",subject:"MT (4A)"},{time:"8.50-9.20",subject:"MT (4A)"},{time:"9.40-10.10",subject:"SEJ (6C)"},{time:"10.10-10.40",subject:"SEJ (6C)"}]},
+            "SULUKIA BINTI KORONG": { KHAMIS: [{time:"7.50-8.20",subject:"SN (2B)"},{time:"8.20-8.50",subject:"SN (1A)"},{time:"8.50-9.20",subject:"SN (1A)"},{time:"9.40-10.10",subject:"PSV (5B)"},{time:"10.10-10.40",subject:"PSV (5B)"},{time:"10.40-11.10",subject:"SN (3C)"},{time:"11.10-11.40",subject:"SN (3C)"}], SELASA: [{time:"8.20-8.50",subject:"SN (4A)"},{time:"8.50-9.20",subject:"SN (4A)"},{time:"9.40-10.10",subject:"SN (2B)"},{time:"10.10-10.40",subject:"SN (2B)"}], RABU: [{time:"6.50-7.20",subject:"SN (4A)"},{time:"7.20-7.50",subject:"SN (4A)"},{time:"7.50-8.20",subject:"SN (1A)"},{time:"9.40-10.10",subject:"SN (6C)"},{time:"10.10-10.40",subject:"SN (6C)"},{time:"10.40-11.10",subject:"MZ (5B)"}], ISNIN: [{time:"8.20-8.50",subject:"PSV (4A)"},{time:"8.50-9.20",subject:"PSV (4A)"},{time:"10.40-11.10",subject:"SN (6C)"},{time:"11.10-11.40",subject:"SN (6C)"}], JUMAAT: [{time:"9.40-10.10",subject:"SN (1A)"}]},
+            "ASIAH BINTI SAHRAN": { ISNIN: [{time:"7.20-7.50",subject:"BI (1A)"},{time:"7.50-8.20",subject:"BI (1A)"},{time:"8.20-8.50",subject:"BI (6C)"},{time:"8.50-9.20",subject:"BI (6C)"},{time:"11.10-11.40",subject:"BI (1A)"},{time:"11.40-12.10",subject:"BI (1A)"}], SELASA: [{time:"6.50-7.20",subject:"BI (1A)"},{time:"7.20-7.50",subject:"BI (1A)"},{time:"8.20-8.50",subject:"BI (3C)"},{time:"8.50-9.20",subject:"BI (3C)"},{time:"9.40-10.10",subject:"BI (3C)"},{time:"10.10-10.40",subject:"BI (3C)"},{time:"11.40-12.10",subject:"BI (6C)"},{time:"12.10-12.40",subject:"BI (6C)"}], KHAMIS: [{time:"7.20-7.50",subject:"BI (3C)"},{time:"7.50-8.20",subject:"BI (3C)"},{time:"9.40-10.10",subject:"BI (3C)"},{time:"10.10-10.40",subject:"BI (3C)"},{time:"11.10-11.40",subject:"BI (6C)"},{time:"11.40-12.10",subject:"BI (6C)"}], RABU: [{time:"8.20-8.50",subject:"BI (6C)"},{time:"8.50-9.20",subject:"BI (6C)"},{time:"9.40-10.10",subject:"BI (1A)"},{time:"10.10-10.40",subject:"BI (1A)"}], JUMAAT: [{time:"7.20-7.50",subject:"BI (6C)"},{time:"7.50-8.20",subject:"BI (6C)"},{time:"10.10-10.40",subject:"BI (1A)"},{time:"10.40-11.10",subject:"BI (1A)"}]},
+            "KARIAH BIN BATJO": { JUMAAT: [{time:"7.20-7.50",subject:"BM (3C)"},{time:"7.50-8.20",subject:"BM (3C)"},{time:"8.20-8.50",subject:"BM (2B)"},{time:"8.50-9.20",subject:"BM (2B)"},{time:"10.10-10.40",subject:"BM (2B)"},{time:"10.40-11.10",subject:"BM (2B)"}], KHAMIS: [{time:"6.50-7.20",subject:"BM (2B)"},{time:"7.20-7.50",subject:"BM (2B)"},{time:"8.20-8.50",subject:"MT (3C)"},{time:"8.50-9.20",subject:"MT (3C)"},{time:"9.40-10.10",subject:"BM (2B)"},{time:"10.10-10.40",subject:"BM (2B)"},{time:"10.40-11.10",subject:"BM (2B)"},{time:"11.10-11.40",subject:"BM (2B)"}], ISNIN: [{time:"7.20-7.50",subject:"BM (2B)"},{time:"7.50-8.20",subject:"BM (2B)"},{time:"8.20-8.50",subject:"BM (3C)"},{time:"8.50-9.20",subject:"BM (3C)"},{time:"11.10-11.40",subject:"BM (3C)"},{time:"11.40-12.10",subject:"BM (3C)"}], RABU: [{time:"6.50-7.20",subject:"MT (2B)"},{time:"7.20-7.50",subject:"MT (2B)"},{time:"8.20-8.50",subject:"BM (3C)"},{time:"8.50-9.20",subject:"BM (3C)"},{time:"10.40-11.10",subject:"BM (3C)"},{time:"11.10-11.40",subject:"BM (3C)"}], SELASA: [{time:"7.20-7.50",subject:"MT (3C)"},{time:"7.50-8.20",subject:"MT (3C)"},{time:"10.40-11.10",subject:"MT (3C)"},{time:"11.10-11.40",subject:"MT (3C)"}]},
+            "IMRAN BIN IDRIS": { ISNIN: [{time:"7.20-7.50",subject:"PI (3C)"},{time:"7.50-8.20",subject:"PI (3C)"},{time:"8.20-8.50",subject:"PRA2 PRA"},{time:"8.50-9.20",subject:"PRA2 PRA"},{time:"10.40-11.10",subject:"PI (5B)"},{time:"11.10-11.40",subject:"PI (5B)"},{time:"11.40-12.10",subject:"PI (4A)"},{time:"12.10-12.40",subject:"PI (4A)"}], SELASA: [{time:"6.50-7.20",subject:"PI (2B)"},{time:"7.20-7.50",subject:"PI (2B)"},{time:"7.50-8.20",subject:"PI (6C)"},{time:"8.20-8.50",subject:"PI (6C)"},{time:"10.40-11.10",subject:"PI (5B)"},{time:"11.10-11.40",subject:"PI (5B)"},{time:"11.40-12.10",subject:"PI (2B)"}], RABU: [{time:"6.50-7.20",subject:"PI (1A)"},{time:"7.20-7.50",subject:"PI (1A)"},{time:"7.50-8.20",subject:"PI (2B)"},{time:"8.20-8.50",subject:"PI (2B)"},{time:"9.40-10.10",subject:"PI (3C)"},{time:"11.10-11.40",subject:"PI (6C)"},{time:"11.40-12.10",subject:"PI (6C)"}], KHAMIS: [{time:"6.50-7.20",subject:"PI (1A)"},{time:"7.20-7.50",subject:"PI (1A)"},{time:"8.20-8.50",subject:"PI (4A)"},{time:"8.50-9.20",subject:"PI (4A)"},{time:"9.40-10.10",subject:"PI (4A)"},{time:"10.40-11.10",subject:"PI (5B)"}], JUMAAT: [{time:"7.20-7.50",subject:"PRA2 PRA"},{time:"7.50-8.20",subject:"PRA2 PRA"},{time:"8.20-8.50",subject:"PI (3C)"},{time:"8.50-9.20",subject:"PI (3C)"},{time:"9.40-10.10",subject:"PI (1A)"},{time:"10.40-11.10",subject:"PI (6C)"}] }
+        };
+
+        const dailyWorkload = {
+            "JOHARI BIN HJ SAID": {ISNIN:0,SELASA:2,RABU:2,KHAMIS:0,JUMAAT:1},
+            "SITI KHADIJAH BINTI MOHD ZAIN": {ISNIN:2,SELASA:4,RABU:1,KHAMIS:4,JUMAAT:1},
+            "ELSTIYANTI BTE SALIMIN": {ISNIN:4,SELASA:5,RABU:2,KHAMIS:2,JUMAAT:0},
+            "ASIAH BINTI SAHRAN": {ISNIN:8,SELASA:8,RABU:4,KHAMIS:6,JUMAAT:4},
+            "HARBAYA BINTI ABD. HAMID": {ISNIN:4,SELASA:5,RABU:4,KHAMIS:6,JUMAAT:6},
+            "JUM'ADIL BIN AMBO": {ISNIN:4,SELASA:6,RABU:6,KHAMIS:4,JUMAAT:4},
+            "M SARIFF B. BANG SALLEH": {ISNIN:2,SELASA:7,RABU:7,KHAMIS:6,JUMAAT:3},
+            "MOHD. YASIN PALILE": {ISNIN:6,SELASA:4,RABU:4,KHAMIS:6,JUMAAT:4},
+            "SABARIAH BINTI BASRI": {ISNIN:7,SELASA:2,RABU:7,KHAMIS:3,JUMAAT:6},
+            "SABRI BIN AMBOLAU": {ISNIN:2,SELASA:3,RABU:3,KHAMIS:3,JUMAAT:2},
+            "IMRAN BIN IDRIS": {ISNIN:8,SELASA:7,RABU:7,KHAMIS:6,JUMAAT:6},
+            "SULUKIA BINTI KORONG": {ISNIN:4,SELASA:6,RABU:6,KHAMIS:7,JUMAAT:1},
+            "MARZUKI BIN MUCHTAR": {ISNIN:4,SELASA:2,RABU:4,KHAMIS:2,JUMAAT:4},
+            "ARBAYA BINTI KASSAN": {ISNIN:4,SELASA:4,RABU:2,KHAMIS:2,JUMAAT:3},
+            "KARIAH BIN BATJO": {ISNIN:6, SELASA:4, RABU:6, KHAMIS:8, JUMAAT:6}
+        };
+
+        // --- GLOBAL STATE ---
+        let absentTeachers = [];
+        const dayMap = ["AHAD", "ISNIN", "SELASA", "RABU", "KHAMIS", "JUMAAT", "SABTU"];
+        
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', function() {
+            populateDropdown('absent-teacher-name', teacherNames);
+            populateDropdown('absence-reason', reasons);
+            document.getElementById('date-picker').addEventListener('change', updateDay);
+            // Set default date to today
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            document.getElementById('date-picker').value = `${yyyy}-${mm}-${dd}`;
+            updateDay();
+        });
+
+        // --- FUNCTIONS ---
+        function populateDropdown(elementId, options) {
+            const select = document.getElementById(elementId);
+            select.innerHTML = '';
+            options.forEach(option => {
+                const opt = document.createElement('option');
+                opt.value = option;
+                opt.innerHTML = option;
+                select.appendChild(opt);
+            });
+        }
+
+        function updateDay() {
+            const datePicker = document.getElementById('date-picker');
+            const dayDisplay = document.getElementById('day-display');
+            if (datePicker.value) {
+                const date = new Date(datePicker.value);
+                const dayName = dayMap[date.getDay()];
+                dayDisplay.textContent = `Hari: ${dayName}`;
+            } else {
+                dayDisplay.textContent = 'Sila pilih tarikh';
+            }
+            generateSubstituteSchedule(); // Regenerate schedule when date changes
+        }
+
+        function addAbsentTeacher() {
+            const name = document.getElementById('absent-teacher-name').value;
+            const reason = document.getElementById('absence-reason').value;
+
+            if (name && reason && !absentTeachers.some(t => t.name === name)) {
+                absentTeachers.push({ name, reason });
+                renderAbsentTeachersTable();
+                generateSubstituteSchedule();
+            } else if (absentTeachers.some(t => t.name === name)) {
+                alert('Guru ini sudah ada dalam senarai.');
+            }
+        }
+        
+        function removeAbsentTeacher(index) {
+            absentTeachers.splice(index, 1);
+            renderAbsentTeachersTable();
+            generateSubstituteSchedule();
+        }
+
+        function renderAbsentTeachersTable() {
+            const tableBody = document.querySelector('#absent-teachers-table tbody');
+            tableBody.innerHTML = '';
+            absentTeachers.forEach((teacher, index) => {
+                const row = tableBody.insertRow();
+                row.innerHTML = `
+                    <td>${teacher.name}</td>
+                    <td>${teacher.reason}</td>
+                    <td><button class="remove-btn" onclick="removeAbsentTeacher(${index})">Padam</button></td>
+                `;
+            });
+        }
+
+        function generateSubstituteSchedule() {
+            const tableBody = document.querySelector('#substitute-schedule-table tbody');
+            tableBody.innerHTML = '';
+            const dateStr = document.getElementById('date-picker').value;
+            if (!dateStr || absentTeachers.length === 0) {
+                return;
+            }
+
+            const date = new Date(dateStr);
+            const dayName = dayMap[date.getDay()].toUpperCase();
+
+            let allAbsentSlots = [];
+            
+            absentTeachers.forEach(teacher => {
+                const teacherSchedule = schedules[teacher.name];
+                if (teacherSchedule && teacherSchedule[dayName]) {
+                    teacherSchedule[dayName].forEach(slot => {
+                        allAbsentSlots.push({
+                            ...slot,
+                            absentTeacher: teacher.name
+                        });
+                    });
+                }
+            });
+
+            // Helper function to convert time string to a comparable number
+            function getTimeValue(timeStr) {
+                // "6.50-7.20" -> "6.50" -> "650" -> 650
+                return parseInt(timeStr.split('-')[0].replace('.', ''), 10);
+            }
+            
+            // Sort slots by time chronologically
+            allAbsentSlots.sort((a, b) => getTimeValue(a.time) - getTimeValue(b.time));
+            
+            // Get potential substitutes
+            const availableTeachers = getAvailableTeachers(dayName, allAbsentSlots);
+            let assignedAdminCount = {};
+            
+            allAbsentSlots.forEach(slot => {
+                const row = tableBody.insertRow();
+                
+                let subject = slot.subject.match(/\(([^)]+)\)/);
+                const classVal = subject ? subject[1] : 'N/A';
+                const subjectVal = slot.subject.replace(/\s*\([^)]+\)/, '');
+
+                const freeAtThisTime = availableTeachers.filter(t => !isTeacherBusy(t.name, dayName, slot.time));
+                freeAtThisTime.sort((a,b) => a.workload - b.workload);
+
+                let suggestedTeacher = '';
+                const admins = ["JOHARI BIN HJ SAID", "SITI KHADIJAH BINTI MOHD ZAIN", "ELSTIYANTI BTE SALIMIN", "SABRI BIN AMBOLAU"];
+
+                for(const teacher of freeAtThisTime) {
+                    if(admins.includes(teacher.name)) {
+                        if((assignedAdminCount[teacher.name] || 0) < 1) { 
+                            suggestedTeacher = teacher.name;
+                            assignedAdminCount[teacher.name] = (assignedAdminCount[teacher.name] || 0) + 1;
+                            break;
+                        }
+                    } else {
+                        suggestedTeacher = teacher.name;
+                        break;
+                    }
+                }
+
+                let optionsHtml = '';
+                if (freeAtThisTime.length === 0) {
+                    optionsHtml = "<option>Tiada Guru Lapang</option>";
+                } else {
+                    freeAtThisTime.forEach(t => {
+                        const isSelected = t.name === suggestedTeacher ? 'selected' : '';
+                        optionsHtml += `<option value="${t.name}" ${isSelected}>${t.name} (${t.workload} waktu)</option>`;
+                    });
+                }
+
+                row.innerHTML = `
+                    <td>${slot.time}</td>
+                    <td>${classVal}</td>
+                    <td>${subjectVal}</td>
+                    <td>${slot.absentTeacher}</td>
+                    <td><select>${optionsHtml}</select></td>
+                `;
+            });
+        }
+        
+        function getAvailableTeachers(dayName) {
+            const absentNames = absentTeachers.map(t => t.name);
+            const excludedTeachers = ["KARIAH BIN BATJO", "MOHAMED ASHRUL BIN SALENG"]; 
+
+            return teacherNames
+                .filter(name => !absentNames.includes(name) && !excludedTeachers.includes(name))
+                .map(name => ({ name: name, workload: dailyWorkload[name] ? (dailyWorkload[name][dayName] || 0) : 0 }))
+                .filter(teacher => teacher.workload < 7);
+        }
+        
+        function isTeacherBusy(teacherName, dayName, timeSlot) {
+            const teacherSchedule = schedules[teacherName];
+            if(teacherSchedule && teacherSchedule[dayName]) {
+                return teacherSchedule[dayName].some(slot => slot.time === timeSlot);
+            }
+            return false;
+        }
+
+        function generatePDF() {
+            const { jsPDF } = window.jspdf;
+            
+            // Prepare data for PDF
+            const datePicker = document.getElementById('date-picker');
+            const date = new Date(datePicker.value);
+            const dayName = dayMap[date.getDay()];
+            const formattedDate = date.toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' });
+            
+            document.getElementById('pdf-date').innerText = `${formattedDate} (${dayName})`;
+            
+            // Clone the table and replace dropdowns with selected text
+            const originalTable = document.getElementById('substitute-schedule-table');
+            const pdfTableContainer = document.getElementById('pdf-table-container');
+            const clonedTable = originalTable.cloneNode(true);
+            
+            const originalSelects = originalTable.querySelectorAll('select');
+            const clonedSelects = clonedTable.querySelectorAll('select');
+
+            clonedSelects.forEach((clonedSelect, index) => {
+                const originalSelect = originalSelects[index];
+                const selectedText = originalSelect.options[originalSelect.selectedIndex]?.text.split(' (')[0] || 'Tiada';
+                const parentTd = clonedSelect.parentNode;
+                parentTd.innerHTML = ''; 
+                parentTd.textContent = selectedText;
+            });
+
+            pdfTableContainer.innerHTML = '';
+            pdfTableContainer.appendChild(clonedTable);
+            
+            const pdfElement = document.getElementById('pdf-output');
+            pdfElement.style.display = 'block'; 
+            
+            html2canvas(pdfElement, { 
+                scale: 2, 
+                useCORS: true // Important for loading cross-origin images (logo, signature)
+            }).then(canvas => {
+                pdfElement.style.display = 'none'; 
+                
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'pt',
+                    format: 'a4'
+                });
+                
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const imgProps = pdf.getImageProperties(imgData);
+                const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+                pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+                
+                const filename = `Jadual Guru Ganti ${formattedDate}.pdf`;
+                pdf.save(filename);
+            }).catch(err => {
+                console.error("Ralat semasa menjana PDF:", err);
+                pdfElement.style.display = 'none';
+                alert("Tidak dapat menjana PDF. Pastikan anda mempunyai sambungan internet untuk memuatkan imej.");
+            });
+        }
+    </script>
+</body>
+</html>```
